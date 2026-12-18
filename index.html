@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Badhan – Blood Donor List</title>
+<style>
+:root{--bg:#fafafa;--card:#fff;--text:#1d1d1f;--mut:#6b6b73;--red:#c62828;--line:#e4e4e8;--ok:#1b7f3b;--rest:#b26a00}
+@media (prefers-color-scheme:dark){:root{--bg:#161618;--card:#222226;--text:#f2f2f4;--mut:#a0a0aa;--line:#38383f;--red:#ef5350;--ok:#4cc26f;--rest:#f0a030}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
+header{background:var(--red);color:#fff;padding:18px 16px;text-align:center}
+header h1{margin:0;font-size:1.4rem}header p{margin:4px 0 0;opacity:.9;font-size:.9rem}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px}
+.groups{display:flex;flex-wrap:wrap;gap:8px}
+.groups button{padding:10px 14px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;font-size:1rem;cursor:pointer}
+.groups button.on{background:var(--red);color:#fff;border-color:var(--red)}
+input,select{width:100%;padding:10px;margin:4px 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font-size:1rem}
+.submit{background:var(--red);color:#fff;border:0;padding:11px 18px;border-radius:8px;font-size:1rem;cursor:pointer}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.bg{font-weight:700;color:var(--red);margin-right:6px}
+.mut{color:var(--mut);font-size:.85rem}
+.ok{color:var(--ok);font-weight:600}.rest{color:var(--rest);font-weight:600}
+a.call{color:var(--red);text-decoration:none;font-weight:600}
+details summary{cursor:pointer;font-weight:600}
+#msg{margin-top:8px;font-size:.9rem}
+</style>
+</head>
+<body>
+<header><h1>🩸 Badhan – Blood Donor List</h1><p>Mawlana Bhasani Hall</p></header>
+<main>
+  <div class="card">
+    <strong>Select blood group</strong>
+    <div class="groups" id="groups" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+    <div id="summary" class="mut">Loading donors…</div>
+    <div id="list"></div>
+  </div>
+  <div class="card">
+    <details>
+      <summary>➕ Add / update a donor (admin)</summary>
+      <div style="margin-top:10px">
+        <label>Name<input id="f_name"></label>
+        <label>Blood group
+          <select id="f_bg"><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select>
+        </label>
+        <label>Phone number<input id="f_phone" inputmode="tel"></label>
+        <label>Last donation date<input id="f_date" type="date"></label>
+        <label>Admin password<input id="f_pass" type="password"></label>
+        <button class="submit" id="save">Save donor</button>
+        <div id="msg"></div>
+        <p class="mut">If the phone number already exists, that donor's record is updated.</p>
+      </div>
+    </details>
+  </div>
+</main>
+<script>
+// ====== PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL HERE ======
+const API_URL = "https://script.google.com/macros/s/AKfycbwp8NGaui5EggrgSyfBGNo987oMp8r-UsIoFXsNWAEIRUs9VyrPOdDKEuaDvfFBYoSN/execPASTE_YOUR_APPS_SCRIPT_URL_HERE";
+";
+const REST_MONTHS = 4;
+const GROUPS = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
+let donors = [], selected = "ALL";
+
+const $ = id => document.getElementById(id);
+const fmt = d => d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+function addMonths(d,m){const x=new Date(d);const day=x.getDate();x.setMonth(x.getMonth()+m);if(x.getDate()!==day)x.setDate(0);return x}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+function buildButtons(){
+  const el=$("groups");
+  ["ALL",...GROUPS].forEach(g=>{
+    const b=document.createElement("button");
+    b.textContent=g==="ALL"?"All":g;
+    b.onclick=()=>{selected=g;render()};
+    b.dataset.g=g;el.appendChild(b);
+  });
+}
+
+function render(){
+  document.querySelectorAll("#groups button").forEach(b=>b.classList.toggle("on",b.dataset.g===selected));
+  const today=new Date();today.setHours(0,0,0,0);
+  const rows=donors.filter(d=>selected==="ALL"||d.bg===selected).map(d=>{
+    const last=d.date?new Date(d.date):null;
+    const next=last?addMonths(last,REST_MONTHS):null;
+    const rest=next&&next>today;
+    return {...d,last,next,rest};
+  }).sort((a,b)=>a.rest-b.rest||(a.last||0)-(b.last||0));
+  const avail=rows.filter(r=>!r.rest).length;
+  $("summary").textContent=`${rows.length} donor(s) • ${avail} available • ${rows.length-avail} on rest`;
+  $("list").innerHTML=rows.map(r=>`
+    <div class="row">
+      <div>
+        <div><span class="bg">${esc(r.bg)}</span>${esc(r.name)}</div>
+        <div class="mut">Last donation: ${r.last?fmt(r.last):"—"}</div>
+        <div>${r.rest?`<span class="rest">On rest – available from ${fmt(r.next)}</span>`:`<span class="ok">Available</span>`}</div>
+      </div>
+      <a class="call" href="tel:${esc(r.phone)}">📞 ${esc(r.phone)}</a>
+    </div>`).join("")||'<div class="mut">No donors found.</div>';
+}
+
+async function load(){
+  try{
+    const r=await fetch(API_URL);
+    donors=(await r.json()).donors;
+    render();
+  }catch(e){$("summary").textContent="Could not load donor list. Check API_URL.";}
+}
+
+$("save").onclick=async()=>{
+  const p={name:$("f_name").value.trim(),bg:$("f_bg").value,phone:$("f_phone").value.trim(),date:$("f_date").value,password:$("f_pass").value};
+  if(!p.name||!p.phone||!p.date||!p.password){$("msg").textContent="Please fill all fields.";return}
+  $("msg").textContent="Saving…";
+  try{
+    await fetch(API_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(p)});
+    setTimeout(async()=>{await load();$("msg").textContent="Sent. If the list did not change, the password may be wrong.";},1500);
+  }catch(e){$("msg").textContent="Failed to send."}
+};
+
+buildButtons();load();
+</script>
+</body>
+</html>
